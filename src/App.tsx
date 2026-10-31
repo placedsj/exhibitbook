@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { User } from 'firebase/auth';
 import { Header } from './components/Header';
 import { ExhibitQueue } from './components/ExhibitQueue';
 import { CourtPreviewPane } from './components/CourtPreviewPane';
@@ -6,11 +7,18 @@ import { ExhibitEditorModal } from './components/ExhibitEditorModal';
 import { JuratSettingsModal } from './components/JuratSettingsModal';
 import { ScheduleTableView } from './components/ScheduleTableView';
 import { BatchPrintModal } from './components/BatchPrintModal';
-import { ExhibitItem, JurisdictionCode, JuratSettings } from './types/exhibit';
+import { GoogleDriveModal } from './components/GoogleDriveModal';
+import { GoogleDocsModal } from './components/GoogleDocsModal';
+import { GmailServiceModal } from './components/GmailServiceModal';
+import { NoticeBanner } from './components/NoticeBanner';
+import { DocumentIngestionWorkstation } from './components/DocumentIngestionWorkstation';
+import { ExhibitItem, JurisdictionCode, JuratSettings, ExhibitSetMode } from './types/exhibit';
 import {
   INITIAL_EXHIBITS,
   INITIAL_JURAT_SETTINGS,
   QUICK_EVIDENCE_PRESETS,
+  FRESH_50_EXHIBITS,
+  GNB_1000_EXHIBITS,
 } from './data/default-exhibits';
 import {
   JURISDICTIONS,
@@ -21,15 +29,23 @@ import {
   generateDirectPdf,
   exportStandalonePrintableHtml,
 } from './utils/pdf-generator';
-import { AlertCircle, FileCheck, CheckCircle2 } from 'lucide-react';
+import {
+  initAuth,
+  googleSignIn,
+  logout,
+  getCurrentUser,
+} from './services/workspaceAuth';
+import { openGooglePicker } from './services/googleDriveService';
+import { CheckCircle2 } from 'lucide-react';
 
 export default function App() {
   const [jurisdiction, setJurisdiction] = useState<JurisdictionCode>('NBCA');
-  const [exhibits, setExhibits] = useState<ExhibitItem[]>(INITIAL_EXHIBITS);
+  const [setMode, setSetMode] = useState<ExhibitSetMode>('fresh50');
+  const [exhibits, setExhibits] = useState<ExhibitItem[]>(FRESH_50_EXHIBITS);
   const [juratSettings, setJuratSettings] = useState<JuratSettings>(INITIAL_JURAT_SETTINGS);
   
   const [selectedIndex, setSelectedIndex] = useState<number>(0);
-  const [selectedId, setSelectedId] = useState<string | null>(INITIAL_EXHIBITS[0]?.id || null);
+  const [selectedId, setSelectedId] = useState<string | null>(FRESH_50_EXHIBITS[0]?.id || null);
   const [previewMode, setPreviewMode] = useState<'motion' | 'all' | 'cover' | 'toc' | 'tab' | 'batch'>('all');
   const [activeView, setActiveView] = useState<'binder' | 'table'>('binder');
 
@@ -51,6 +67,13 @@ export default function App() {
   const [editingExhibit, setEditingExhibit] = useState<ExhibitItem | null>(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState<boolean>(false);
 
+  // Google Workspace Modals & Auth State
+  const [user, setUser] = useState<User | null>(getCurrentUser());
+  const [isSigningIn, setIsSigningIn] = useState<boolean>(false);
+  const [isDriveModalOpen, setIsDriveModalOpen] = useState<boolean>(false);
+  const [isDocsModalOpen, setIsDocsModalOpen] = useState<boolean>(false);
+  const [isGmailModalOpen, setIsGmailModalOpen] = useState<boolean>(false);
+
   // Toast / feedback message
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isGeneratingPdf, setIsGeneratingPdf] = useState<boolean>(false);
@@ -60,11 +83,100 @@ export default function App() {
     setTimeout(() => setToastMessage(null), 2500);
   };
 
+  useEffect(() => {
+    const unsubscribe = initAuth(
+      (currentUser) => {
+        setUser(currentUser);
+      },
+      () => {
+        setUser(null);
+      }
+    );
+    return () => {
+      unsubscribe();
+    };
+  }, []);
+
+  const handleSignIn = async () => {
+    setIsSigningIn(true);
+    try {
+      const result = await googleSignIn();
+      setUser(result.user);
+      showToast(`Signed in as ${result.user.email || 'Google User'}`);
+    } catch (err: any) {
+      console.error('Sign-in failed:', err);
+      // If popup was cancelled by user, gentle feedback
+      if (err.code !== 'auth/popup-closed-by-user') {
+        alert(`Google Sign-In error: ${err.message}`);
+      }
+    } finally {
+      setIsSigningIn(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    try {
+      await logout();
+      setUser(null);
+      showToast('Signed out of Google Workspace');
+    } catch (err: any) {
+      console.error('Sign-out failed:', err);
+    }
+  };
+
+  const handleLaunchPicker = async () => {
+    if (!user) {
+      await handleSignIn();
+      return;
+    }
+
+    try {
+      showToast('Opening Google Drive Picker...');
+      await openGooglePicker(
+        (picked) => {
+          handleAddExhibitFromDrive({
+            title: picked.name.replace(/\.[^/.]+$/, ''),
+            file: picked.name,
+            date: new Date().toISOString().slice(0, 10),
+            desc: `Selected via Google Picker: ${picked.name}`,
+            rel: `Primary judicial exhibit selected directly from user Google Drive [ID: ${picked.id}]`,
+            category: 'Evidence',
+            pageCount: 1,
+          });
+          showToast(`Selected "${picked.name}" via Google Picker`);
+        },
+        () => {
+          // Fallback to Drive modal browse tab
+          setIsDriveModalOpen(true);
+        }
+      );
+    } catch (err: any) {
+      console.warn('Picker error:', err);
+      setIsDriveModalOpen(true);
+    }
+  };
+
+  const handleAddExhibitFromDrive = (partial: Partial<ExhibitItem>) => {
+    const newExhibit: ExhibitItem = {
+      id: `ex-drive-${Date.now()}`,
+      title: partial.title || 'Drive Document',
+      date: partial.date || new Date().toISOString().slice(0, 10),
+      desc: partial.desc || 'Document synchronized from Google Drive',
+      file: partial.file || 'document.pdf',
+      rel: partial.rel || 'Evidence document imported from Google Drive',
+      category: partial.category || 'Evidence',
+      sha256: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+      pageCount: partial.pageCount || 1,
+    };
+    setExhibits((prev) => [...prev, newExhibit]);
+    setSelectedId(newExhibit.id);
+    setSelectedIndex(exhibits.length);
+  };
+
   const handleDownloadDirectPdf = async () => {
     try {
       setIsGeneratingPdf(true);
       showToast("Compiling official court PDF...");
-      // Let the DOM update/render any pending state
       await new Promise((resolve) => setTimeout(resolve, 150));
 
       const sheets = Array.from(document.querySelectorAll<HTMLElement>('.court-sheet'));
@@ -281,11 +393,41 @@ export default function App() {
     showToast(`Quick added "${preset.title}"`);
   };
 
+  const handleSwitchSetMode = (newMode: ExhibitSetMode) => {
+    setSetMode(newMode);
+    if (newMode === 'fresh50') {
+      setExhibits(FRESH_50_EXHIBITS);
+      setSelectedId(FRESH_50_EXHIBITS[0].id);
+      setSelectedIndex(0);
+      setBatchSelectedIds(FRESH_50_EXHIBITS.slice(0, 3).map((e) => e.id));
+      showToast("Loaded FRESH 50 Master Exhibit Set (≤5 pages)");
+    } else {
+      setExhibits(GNB_1000_EXHIBITS);
+      setSelectedId(GNB_1000_EXHIBITS[0].id);
+      setSelectedIndex(0);
+      setBatchSelectedIds(GNB_1000_EXHIBITS.slice(0, 3).map((e) => e.id));
+      showToast("Loaded ALL-GNB 1000-Page Master 8-Tab Set");
+    }
+  };
+
+  const handleAppendFromWorkstation = (newExhibit: ExhibitItem) => {
+    setExhibits((prev) => [...prev, newExhibit]);
+    setSelectedId(newExhibit.id);
+    setSelectedIndex(exhibits.length);
+    if (activeView === 'binder') {
+      setTimeout(() => {
+        const el = document.getElementById(`ex-${exhibits.length}`);
+        if (el) el.scrollIntoView({ behavior: 'smooth' });
+      }, 150);
+    }
+  };
+
   const handleResetDefaults = () => {
     if (window.confirm("Reset all exhibits and jurat configuration to court filing defaults?")) {
-      setExhibits(INITIAL_EXHIBITS);
+      const resetSet = setMode === 'fresh50' ? FRESH_50_EXHIBITS : GNB_1000_EXHIBITS;
+      setExhibits(resetSet);
       setJuratSettings(INITIAL_JURAT_SETTINGS);
-      setSelectedId(INITIAL_EXHIBITS[0].id);
+      setSelectedId(resetSet[0].id);
       setSelectedIndex(0);
       showToast("Reset to default judicial records");
     }
@@ -349,6 +491,31 @@ export default function App() {
         onViewChange={setActiveView}
         onResetDefaults={handleResetDefaults}
         exhibitCount={exhibits.length}
+        user={user}
+        isSigningIn={isSigningIn}
+        onSignIn={handleSignIn}
+        onSignOut={handleSignOut}
+        onOpenDriveModal={() => setIsDriveModalOpen(true)}
+        onOpenDocsModal={() => setIsDocsModalOpen(true)}
+        onOpenGmailModal={() => setIsGmailModalOpen(true)}
+        onLaunchPicker={handleLaunchPicker}
+      />
+
+      {/* Notice Banner: Jurisdiction Rule 39.01(5) Compliance & Active Set Switcher */}
+      <NoticeBanner
+        jurisdiction={currentJurisdictionConfig}
+        setMode={setMode}
+        onSwitchSetMode={handleSwitchSetMode}
+        itemCount={exhibits.length}
+      />
+
+      {/* Interactive Document Ingestion & Auto-Extraction Workstation */}
+      <DocumentIngestionWorkstation
+        jurisdiction={currentJurisdictionConfig}
+        batesPrefixOverride={juratSettings.batesPrefixOverride}
+        onAppendExhibit={handleAppendFromWorkstation}
+        nextIndex={exhibits.length}
+        showToast={showToast}
       />
 
       {/* Main Workspace Layout */}
@@ -426,6 +593,39 @@ export default function App() {
           <span>{toastMessage}</span>
         </div>
       )}
+
+      {/* Google Workspace Modals */}
+      <GoogleDriveModal
+        isOpen={isDriveModalOpen}
+        onClose={() => setIsDriveModalOpen(false)}
+        jurisdiction={currentJurisdictionConfig}
+        onAddExhibitFromDrive={handleAddExhibitFromDrive}
+        showToast={showToast}
+        user={user}
+        onSignIn={handleSignIn}
+      />
+
+      <GoogleDocsModal
+        isOpen={isDocsModalOpen}
+        onClose={() => setIsDocsModalOpen(false)}
+        jurisdiction={currentJurisdictionConfig}
+        settings={juratSettings}
+        exhibits={exhibits}
+        showToast={showToast}
+        user={user}
+        onSignIn={handleSignIn}
+      />
+
+      <GmailServiceModal
+        isOpen={isGmailModalOpen}
+        onClose={() => setIsGmailModalOpen(false)}
+        jurisdiction={currentJurisdictionConfig}
+        settings={juratSettings}
+        exhibits={exhibits}
+        showToast={showToast}
+        user={user}
+        onSignIn={handleSignIn}
+      />
 
       {/* Batch Print Modal */}
       <BatchPrintModal

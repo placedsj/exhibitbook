@@ -271,8 +271,9 @@ export const CourtPreviewPane: React.FC<CourtPreviewPaneProps> = ({
               {/* Registrar Stamp Clearance Zone (Visual Guide) */}
               {showClearanceGuide && (
                 <div
-                  className="absolute top-0 left-0 border-r border-b border-dashed border-red-400 bg-red-50/70 flex items-center justify-center text-red-500 text-xs text-center opacity-80 pointer-events-none font-sans p-2 no-print"
+                  className="registrar-stamp-zone stamp-clearance-guide absolute top-0 left-0 border-r border-b border-dashed border-red-400 bg-red-50/70 flex items-center justify-center text-red-500 text-xs text-center opacity-80 pointer-events-none font-sans p-2 no-print"
                   style={{ width: '2.5in', height: '2.5in' }}
+                  data-stamp-clearance="true"
                 >
                   2.5&quot; x 2.5&quot;
                   <br />
@@ -529,7 +530,7 @@ export const CourtPreviewPane: React.FC<CourtPreviewPaneProps> = ({
               </div>
 
               {/* Running Footer */}
-              <div className="mt-8 pt-2 border-t border-black flex justify-between items-center text-[8pt] font-sans text-slate-800">
+              <div className="running-footer mt-8 pt-2 border-t border-black flex justify-between items-center text-[8pt] font-sans text-slate-800">
                 <span>Schulz Master Exhibit Booklet &bull; {jurisdiction.code}</span>
                 <span className="font-bold uppercase tracking-wider">COVER &amp; JURAT</span>
                 <span>Page 1 of {totalPages}</span>
@@ -628,7 +629,7 @@ export const CourtPreviewPane: React.FC<CourtPreviewPaneProps> = ({
               </div>
 
               {/* Running Footer */}
-              <div className="mt-8 pt-2 border-t border-black flex justify-between items-center text-[8pt] font-sans text-slate-800">
+              <div className="running-footer mt-8 pt-2 border-t border-black flex justify-between items-center text-[8pt] font-sans text-slate-800">
                 <span>Schulz Master Exhibit Booklet &bull; {jurisdiction.code}</span>
                 <span className="font-bold uppercase tracking-wider">
                   {previewMode === 'batch' ? 'BATCH EXCERPT INDEX' : 'TABLE OF CONTENTS'}
@@ -686,8 +687,9 @@ export const CourtPreviewPane: React.FC<CourtPreviewPaneProps> = ({
                 {/* Registrar Stamp Clearance Zone (2.5" x 2.5" Top-Left Box) */}
                 {showClearanceGuide && (
                   <div
-                    className="absolute top-0 left-0 border-r border-b border-dashed border-red-400 bg-red-50/50 flex flex-col items-center justify-center text-red-500 text-[10px] text-center p-2 pointer-events-none no-print"
+                    className="registrar-stamp-zone stamp-clearance-guide absolute top-0 left-0 border-r border-b border-dashed border-red-400 bg-red-50/50 flex flex-col items-center justify-center text-red-500 text-[10px] text-center p-2 pointer-events-none no-print"
                     style={{ width: '2.5in', height: '2.5in' }}
+                    data-stamp-clearance="true"
                   >
                     <span className="font-bold">2.5&quot; x 2.5&quot;</span>
                     <span>Registrar Stamp</span>
@@ -808,7 +810,7 @@ export const CourtPreviewPane: React.FC<CourtPreviewPaneProps> = ({
                 </div>
 
                 {/* Running Footer Pagination */}
-                <div className="mt-8 pt-3 border-t border-black flex justify-between text-[10px] font-sans text-slate-600">
+                <div className="running-footer mt-8 pt-3 border-t border-black flex justify-between text-[10px] font-sans text-slate-600">
                   <span>Schulz v. Ryan &bull; File No. {fileNumber}</span>
                   <span className="font-mono font-bold">
                     {bates} &bull; Page {pageNum} of {pageTotalDisplay}

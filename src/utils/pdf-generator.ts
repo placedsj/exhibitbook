@@ -1,11 +1,10 @@
 import jsPDF from 'jspdf';
 import html2canvas from 'html2canvas-pro';
 
-export async function generateDirectPdf(
+export async function generateDirectPdfBlob(
   sheets: HTMLElement[],
-  filename: string,
   onProgress?: (current: number, total: number) => void
-): Promise<void> {
+): Promise<Blob> {
   if (sheets.length === 0) {
     throw new Error('No court sheets available to generate PDF.');
   }
@@ -50,8 +49,15 @@ export async function generateDirectPdf(
     pdf.addImage(imgData, 'JPEG', 0, 0, pdfWidth, pdfHeight);
   }
 
-  // Use explicit blob download for 100% reliability in iframes and all browsers
-  const pdfBlob = pdf.output('blob');
+  return pdf.output('blob');
+}
+
+export async function generateDirectPdf(
+  sheets: HTMLElement[],
+  filename: string,
+  onProgress?: (current: number, total: number) => void
+): Promise<Blob> {
+  const pdfBlob = await generateDirectPdfBlob(sheets, onProgress);
   const blobUrl = URL.createObjectURL(pdfBlob);
   const downloadLink = document.createElement('a');
   downloadLink.href = blobUrl;
@@ -62,6 +68,7 @@ export async function generateDirectPdf(
     document.body.removeChild(downloadLink);
     URL.revokeObjectURL(blobUrl);
   }, 1000);
+  return pdfBlob;
 }
 
 export function exportStandalonePrintableHtml(

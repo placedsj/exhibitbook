@@ -1,4 +1,6 @@
-export type JurisdictionCode = 'NBCA' | 'KB' | 'WSN' | 'LSNB' | 'SCC';
+export type JurisdictionCode = 'NBCA' | 'KB' | 'WSN' | 'LSNB' | 'AGENCIES' | 'SCC';
+
+export type ExhibitSetMode = 'fresh50' | 'gnb1000';
 
 export interface JurisdictionOption {
   code: JurisdictionCode;
@@ -7,6 +9,9 @@ export interface JurisdictionOption {
   courtHeader: string;
   fileNumber: string;
   courtName: string;
+  division?: string;
+  formRule?: string;
+  notice?: string;
 }
 
 export interface ExhibitItem {
@@ -17,9 +22,14 @@ export interface ExhibitItem {
   file: string;
   rel: string;
   sha256?: string;
-  category?: 'Medical' | 'Administrative' | 'Procedural' | 'Evidence' | 'Correspondence' | 'Affidavit';
+  category?: 'Medical' | 'Administrative' | 'Procedural' | 'Evidence' | 'Correspondence' | 'Affidavit' | 'General';
   pageCount?: number;
   confidential?: boolean;
+  sec?: string;
+  pages?: string;
+  office?: string;
+  range?: string;
+  num?: number;
 }
 
 export interface JuratSettings {
