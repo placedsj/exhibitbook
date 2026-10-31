@@ -23,6 +23,9 @@ interface ExhibitQueueProps {
   jurisdiction: JurisdictionOption;
   batesPrefixOverride?: string;
   selectedId: string | null;
+  selectedIds: string[];
+  onToggleSelect: (id: string) => void;
+  onOpenBatchModal: () => void;
   onSelectExhibit: (id: string, index: number) => void;
   onMoveUp: (index: number) => void;
   onMoveDown: (index: number) => void;
@@ -41,6 +44,9 @@ export const ExhibitQueue: React.FC<ExhibitQueueProps> = ({
   jurisdiction,
   batesPrefixOverride,
   selectedId,
+  selectedIds,
+  onToggleSelect,
+  onOpenBatchModal,
   onSelectExhibit,
   onMoveUp,
   onMoveDown,
@@ -133,8 +139,22 @@ export const ExhibitQueue: React.FC<ExhibitQueueProps> = ({
           ))}
         </div>
 
+        {/* Batch Selection Action Bar if items selected */}
+        <div className="flex items-center justify-between bg-blue-50/80 border border-blue-200 rounded-lg p-2 mb-3">
+          <div className="flex items-center gap-1.5 text-xs text-blue-950 font-medium">
+            <span className="font-bold">{selectedIds.length}</span>
+            <span>of {exhibits.length} selected</span>
+          </div>
+          <button
+            onClick={onOpenBatchModal}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-blue-600 hover:bg-blue-500 text-white font-semibold text-[11px] shadow-xs transition-colors"
+          >
+            <span>Batch Print Utility</span>
+          </button>
+        </div>
+
         {/* Queue Items List */}
-        <div className="flex flex-col gap-2 max-h-[460px] overflow-y-auto pr-1">
+        <div className="flex flex-col gap-2 max-h-[440px] overflow-y-auto pr-1">
           {filteredExhibits.length === 0 ? (
             <div className="text-center py-8 text-slate-400 text-xs">
               No exhibits match your search filter.
@@ -145,6 +165,7 @@ export const ExhibitQueue: React.FC<ExhibitQueueProps> = ({
               const tab = getTabLetter(actualIdx);
               const bates = getBatesNumber(prefix, actualIdx);
               const isSelected = selectedId === ex.id;
+              const isChecked = selectedIds.includes(ex.id);
 
               return (
                 <div
@@ -157,26 +178,39 @@ export const ExhibitQueue: React.FC<ExhibitQueueProps> = ({
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="font-bold text-xs text-slate-900">
-                          Tab {tab}:
-                        </span>
-                        <span className="font-semibold text-xs text-slate-800 truncate" title={ex.title}>
-                          {ex.title}
-                        </span>
-                      </div>
-                      <div className="flex items-center gap-2 mt-1 text-[11px] text-slate-500">
-                        <span>{ex.date}</span>
-                        <span>•</span>
-                        <span className="truncate max-w-[140px] font-mono text-[10px] bg-slate-200/70 px-1 rounded text-slate-700" title={ex.file}>
-                          {ex.file}
-                        </span>
-                        {ex.category && (
-                          <span className="text-[9px] px-1 py-0.2 bg-slate-200 text-slate-700 rounded font-medium">
-                            {ex.category}
+                    <div className="flex items-start gap-2.5 flex-1 min-w-0">
+                      <input
+                        type="checkbox"
+                        checked={isChecked}
+                        onChange={(e) => {
+                          e.stopPropagation();
+                          onToggleSelect(ex.id);
+                        }}
+                        onClick={(e) => e.stopPropagation()}
+                        className="mt-0.5 w-4 h-4 rounded text-blue-600 focus:ring-blue-500 cursor-pointer shrink-0"
+                        title="Include in Batch Print"
+                      />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="font-bold text-xs text-slate-900">
+                            Tab {tab}:
                           </span>
-                        )}
+                          <span className="font-semibold text-xs text-slate-800 truncate" title={ex.title}>
+                            {ex.title}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2 mt-1 text-[11px] text-slate-500">
+                          <span>{ex.date}</span>
+                          <span>•</span>
+                          <span className="truncate max-w-[140px] font-mono text-[10px] bg-slate-200/70 px-1 rounded text-slate-700" title={ex.file}>
+                            {ex.file}
+                          </span>
+                          {ex.category && (
+                            <span className="text-[9px] px-1 py-0.2 bg-slate-200 text-slate-700 rounded font-medium">
+                              {ex.category}
+                            </span>
+                          )}
+                        </div>
                       </div>
                     </div>
 

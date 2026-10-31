@@ -5,6 +5,7 @@ import { CourtPreviewPane } from './components/CourtPreviewPane';
 import { ExhibitEditorModal } from './components/ExhibitEditorModal';
 import { JuratSettingsModal } from './components/JuratSettingsModal';
 import { ScheduleTableView } from './components/ScheduleTableView';
+import { BatchPrintModal } from './components/BatchPrintModal';
 import { ExhibitItem, JurisdictionCode, JuratSettings } from './types/exhibit';
 import {
   INITIAL_EXHIBITS,
@@ -16,6 +17,10 @@ import {
   generateMarkdownSchedule,
   generateCsvExport,
 } from './utils/exhibit-logic';
+import {
+  generateDirectPdf,
+  exportStandalonePrintableHtml,
+} from './utils/pdf-generator';
 import { AlertCircle, FileCheck, CheckCircle2 } from 'lucide-react';
 
 export default function App() {
@@ -25,11 +30,20 @@ export default function App() {
   
   const [selectedIndex, setSelectedIndex] = useState<number>(0);
   const [selectedId, setSelectedId] = useState<string | null>(INITIAL_EXHIBITS[0]?.id || null);
-  const [previewMode, setPreviewMode] = useState<'all' | 'cover' | 'toc' | 'tab'>('all');
+  const [previewMode, setPreviewMode] = useState<'motion' | 'all' | 'cover' | 'toc' | 'tab' | 'batch'>('all');
   const [activeView, setActiveView] = useState<'binder' | 'table'>('binder');
 
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
+
+  // Batch Print Selection State
+  const [batchSelectedIds, setBatchSelectedIds] = useState<string[]>(
+    INITIAL_EXHIBITS.slice(0, 3).map((e) => e.id)
+  );
+  const [isBatchModalOpen, setIsBatchModalOpen] = useState<boolean>(false);
+  const [batchIncludeCover, setIncludeCover] = useState<boolean>(false);
+  const [batchIncludeToc, setIncludeToc] = useState<boolean>(false);
+  const [batchPaginationMode, setBatchPaginationMode] = useState<'master' | 'continuous'>('master');
 
   // Modals
   const [isEditorOpen, setIsEditorOpen] = useState<boolean>(false);
@@ -39,10 +53,117 @@ export default function App() {
 
   // Toast / feedback message
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [isGeneratingPdf, setIsGeneratingPdf] = useState<boolean>(false);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 2500);
+  };
+
+  const handleDownloadDirectPdf = async () => {
+    try {
+      setIsGeneratingPdf(true);
+      showToast("Compiling official court PDF...");
+      // Let the DOM update/render any pending state
+      await new Promise((resolve) => setTimeout(resolve, 150));
+
+      const sheets = Array.from(document.querySelectorAll<HTMLElement>('.court-sheet'));
+      if (sheets.length === 0) {
+        showToast("No court sheets found in active view.");
+        setIsGeneratingPdf(false);
+        return;
+      }
+
+      const filename = `${jurisdiction}_COURT_RECORD_${Date.now()}.pdf`;
+      await generateDirectPdf(sheets, filename, (cur, total) => {
+        showToast(`Rendering page ${cur} of ${total} to PDF...`);
+      });
+
+      showToast(`Court PDF saved: ${filename}`);
+    } catch (err: any) {
+      console.error("Direct PDF generation failed:", err);
+      showToast("PDF rendering failed, falling back to browser print");
+      window.print();
+    } finally {
+      setIsGeneratingPdf(false);
+    }
+  };
+
+  const handleExportPrintableHtml = () => {
+    const sheets = Array.from(document.querySelectorAll<HTMLElement>('.court-sheet'));
+    if (sheets.length === 0) {
+      showToast("No court sheets found to export");
+      return;
+    }
+    const title = `Court Record — ${jurisdiction} File ${currentJurisdictionConfig.fileNumber}`;
+    const filename = `${jurisdiction}_PRINTABLE_COURT_BUNDLE_${Date.now()}.html`;
+    exportStandalonePrintableHtml(title, sheets, filename);
+    showToast("Printable standalone HTML bundle downloaded");
+  };
+
+  const handleDownloadBatchPdf = async () => {
+    setPreviewMode('batch');
+    setActiveView('binder');
+    setTimeout(async () => {
+      await handleDownloadDirectPdf();
+    }, 200);
+  };
+
+  const handleToggleBatchSelect = (id: string) => {
+    setBatchSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const handleSelectAllBatch = () => {
+    setBatchSelectedIds(exhibits.map((e) => e.id));
+  };
+
+  const handleClearAllBatch = () => {
+    setBatchSelectedIds([]);
+  };
+
+  const handleSelectCategoryBatch = (category: string) => {
+    const matching = exhibits.filter((e) => e.category === category).map((e) => e.id);
+    setBatchSelectedIds((prev) => Array.from(new Set([...prev, ...matching])));
+  };
+
+  const handleConfirmBatchPrint = () => {
+    if (batchSelectedIds.length === 0) {
+      showToast("Please select at least 1 exhibit to print");
+      return;
+    }
+    setPreviewMode('batch');
+    setActiveView('binder');
+    showToast(`Preparing print for ${batchSelectedIds.length} exhibits...`);
+    setTimeout(() => {
+      window.print();
+    }, 150);
+  };
+
+  const handlePreviewBatch = () => {
+    setPreviewMode('batch');
+    setActiveView('binder');
+    showToast(`Loaded Batch Excerpt view with ${batchSelectedIds.length} exhibits`);
+  };
+
+  const handleExportBatchMarkdown = () => {
+    const selectedExhibits = exhibits.filter((e) => batchSelectedIds.includes(e.id));
+    const md = generateMarkdownSchedule(
+      currentJurisdictionConfig,
+      juratSettings,
+      selectedExhibits
+    );
+    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `EXHIBIT_BATCH_EXCERPT_${jurisdiction}_${Date.now()}.md`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast("Batch excerpt markdown schedule exported");
   };
 
   const currentJurisdictionConfig = JURISDICTIONS[jurisdiction];
@@ -215,6 +336,11 @@ export default function App() {
         currentJurisdiction={jurisdiction}
         onJurisdictionChange={setJurisdiction}
         onPrint={handlePrint}
+        onDownloadPdf={handleDownloadDirectPdf}
+        onExportHtml={handleExportPrintableHtml}
+        isGeneratingPdf={isGeneratingPdf}
+        onOpenBatchPrint={() => setIsBatchModalOpen(true)}
+        batchSelectedCount={batchSelectedIds.length}
         onExportMarkdown={handleExportMarkdown}
         onExportCsv={handleExportCsv}
         onOpenSettings={() => setIsSettingsOpen(true)}
@@ -234,6 +360,9 @@ export default function App() {
             jurisdiction={currentJurisdictionConfig}
             batesPrefixOverride={juratSettings.batesPrefixOverride}
             selectedId={selectedId}
+            selectedIds={batchSelectedIds}
+            onToggleSelect={handleToggleBatchSelect}
+            onOpenBatchModal={() => setIsBatchModalOpen(true)}
             onSelectExhibit={handleSelectExhibit}
             onMoveUp={handleMoveUp}
             onMoveDown={handleMoveDown}
@@ -262,6 +391,11 @@ export default function App() {
                 setSelectedIndex(idx);
                 setSelectedId(exhibits[idx]?.id || null);
               }}
+              batchSelectedIds={batchSelectedIds}
+              batchIncludeCover={batchIncludeCover}
+              batchIncludeToc={batchIncludeToc}
+              batchPaginationMode={batchPaginationMode}
+              onOpenBatchModal={() => setIsBatchModalOpen(true)}
             />
           ) : (
             <ScheduleTableView
@@ -292,6 +426,31 @@ export default function App() {
           <span>{toastMessage}</span>
         </div>
       )}
+
+      {/* Batch Print Modal */}
+      <BatchPrintModal
+        isOpen={isBatchModalOpen}
+        onClose={() => setIsBatchModalOpen(false)}
+        exhibits={exhibits}
+        jurisdiction={currentJurisdictionConfig}
+        settings={juratSettings}
+        selectedIds={batchSelectedIds}
+        onToggleSelect={handleToggleBatchSelect}
+        onSelectAll={handleSelectAllBatch}
+        onClearAll={handleClearAllBatch}
+        onSelectCategory={handleSelectCategoryBatch}
+        includeCover={batchIncludeCover}
+        setIncludeCover={setIncludeCover}
+        includeToc={batchIncludeToc}
+        setIncludeToc={setIncludeToc}
+        pageNumberingMode={batchPaginationMode}
+        setPageNumberingMode={setBatchPaginationMode}
+        onConfirmPrint={handleConfirmBatchPrint}
+        onDownloadBatchPdf={handleDownloadBatchPdf}
+        isGeneratingBatchPdf={isGeneratingPdf}
+        onPreviewBatch={handlePreviewBatch}
+        onExportBatchMarkdown={handleExportBatchMarkdown}
+      />
 
       {/* Exhibit Editor Modal */}
       <ExhibitEditorModal

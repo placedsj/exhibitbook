@@ -19,6 +19,11 @@ interface HeaderProps {
   currentJurisdiction: JurisdictionCode;
   onJurisdictionChange: (code: JurisdictionCode) => void;
   onPrint: () => void;
+  onDownloadPdf: () => void;
+  onExportHtml: () => void;
+  isGeneratingPdf: boolean;
+  onOpenBatchPrint: () => void;
+  batchSelectedCount: number;
   onExportMarkdown: () => void;
   onExportCsv: () => void;
   onOpenSettings: () => void;
@@ -33,6 +38,11 @@ export const Header: React.FC<HeaderProps> = ({
   currentJurisdiction,
   onJurisdictionChange,
   onPrint,
+  onDownloadPdf,
+  onExportHtml,
+  isGeneratingPdf,
+  onOpenBatchPrint,
+  batchSelectedCount,
   onExportMarkdown,
   onExportCsv,
   onOpenSettings,
@@ -123,12 +133,44 @@ export const Header: React.FC<HeaderProps> = ({
 
           {/* Action Buttons */}
           <button
+            onClick={onDownloadPdf}
+            disabled={isGeneratingPdf}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-700 hover:bg-emerald-600 text-white shadow-sm transition-all focus:ring-2 focus:ring-emerald-400 focus:outline-none disabled:opacity-60"
+            title="Download true PDF file directly to your computer"
+          >
+            {isGeneratingPdf ? (
+              <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+            ) : (
+              <Download className="w-3.5 h-3.5" />
+            )}
+            <span>{isGeneratingPdf ? 'Generating PDF...' : 'Download .PDF'}</span>
+          </button>
+
+          <button
             onClick={onPrint}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white shadow-sm transition-all focus:ring-2 focus:ring-blue-400 focus:outline-none"
-            title="Open Print Dialog / Save as Court PDF"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-blue-600 hover:bg-blue-500 text-white shadow-sm transition-all focus:ring-2 focus:ring-blue-400 focus:outline-none"
+            title="Open Browser Print Dialog (Ctrl+P / Save as PDF)"
           >
             <Printer className="w-3.5 h-3.5" />
-            <span>Print / Save PDF</span>
+            <span>Browser Print</span>
+          </button>
+
+          <button
+            onClick={onOpenBatchPrint}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm transition-all focus:ring-2 focus:ring-indigo-400 focus:outline-none"
+            title="Batch Print or Download Specific Selected Exhibits"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            <span>Batch Utility ({batchSelectedCount})</span>
+          </button>
+
+          <button
+            onClick={onExportHtml}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-all focus:outline-none"
+            title="Export Standalone Printable HTML Bundle"
+          >
+            <FileText className="w-3.5 h-3.5 text-cyan-400" />
+            <span>Printable HTML</span>
           </button>
 
           <button

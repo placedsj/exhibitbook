@@ -18,16 +18,29 @@
 @media print {
   @page {
     size: letter portrait;
-    margin: 12mm 15mm 15mm 15mm;
+    margin: 0mm;
   }
 
-  body {
+  html,
+  body,
+  #root,
+  main,
+  .preview-container {
     background: #ffffff !important;
     color: #000000 !important;
     padding: 0 !important;
     margin: 0 !important;
+    overflow: visible !important;
+    height: auto !important;
+    max-height: none !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
+  }
+
+  /* Reset any zoom scaling or transforms in print */
+  * {
+    transform: none !important;
+    box-shadow: none !important;
   }
 
   .no-print {
@@ -45,24 +58,19 @@
     padding: 0 !important;
   }
 
-  .preview-container {
-    background: #ffffff !important;
-    padding: 0 !important;
-    max-height: none !important;
-    overflow: visible !important;
-  }
-
   .court-sheet {
     box-shadow: none !important;
-    border: 1.5px solid #000000 !important;
-    margin: 0 auto 0 auto !important;
-    width: 100% !important;
-    max-width: 100% !important;
-    min-height: 98vh !important;
+    border: none !important;
+    margin: 0 auto !important;
+    width: 8.5in !important;
+    min-height: 11in !important;
     page-break-after: always !important;
     break-after: page !important;
     page-break-inside: avoid !important;
     break-inside: avoid !important;
+    position: relative !important;
+    background: #ffffff !important;
+    box-sizing: border-box !important;
   }
 
   .court-sheet:last-child {

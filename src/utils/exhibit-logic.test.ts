@@ -4,6 +4,7 @@ import {
   getTabLetter,
   getBatesNumber,
   calculateTotalPages,
+  calculateBatchTotalPages,
   generateBatesCitation,
   generateMarkdownSchedule,
   generateCsvExport,
@@ -89,6 +90,13 @@ test('generateCsvExport produces properly escaped CSV rows', () => {
   const csv = generateCsvExport('SCHULZ-NBCA', mockExhibits);
   assert.match(csv, /"Tab","BatesNumber","Title"/);
   assert.match(csv, /"Letter with, commas and ""quotes"""/);
+});
+
+test('calculateBatchTotalPages calculates correct page count based on inclusions', () => {
+  assert.equal(calculateBatchTotalPages(3, true, true), 5);
+  assert.equal(calculateBatchTotalPages(3, false, false), 3);
+  assert.equal(calculateBatchTotalPages(1, true, false), 2);
+  assert.equal(calculateBatchTotalPages(0, false, false), 1);
 });
 
 test('filterExhibits matches title, desc, file, and category', () => {

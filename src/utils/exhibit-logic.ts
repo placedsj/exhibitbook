@@ -122,6 +122,17 @@ export function generateCsvExport(
   return [headers.join(','), ...rows].join('\n');
 }
 
+export function calculateBatchTotalPages(
+  selectedExhibitCount: number,
+  includeCover: boolean,
+  includeToc: boolean
+): number {
+  let count = selectedExhibitCount;
+  if (includeCover) count += 1;
+  if (includeToc) count += 1;
+  return Math.max(1, count);
+}
+
 export function filterExhibits(
   exhibits: ExhibitItem[],
   query: string,
@@ -143,3 +154,4 @@ export function filterExhibits(
     );
   });
 }
+
