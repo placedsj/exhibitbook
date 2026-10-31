@@ -1,0 +1,6 @@
+{
+  "name": "Schulz Master Exhibit Compiler & Binder",
+  "description": "Professional legal exhibit compiler, Bates numbering generator, Rule 39.01(5) master jurat binder, and court submission exporter for NBCA 110-26-CA & King's Bench proceedings.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

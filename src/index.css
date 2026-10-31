@@ -1,0 +1,72 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --navy: #0f172a;
+    --slate: #1e293b;
+    --border: #cbd5e1;
+    --crimson: #991b1b;
+    --blue: #1d4ed8;
+    --bg: #f8fafc;
+  }
+}
+
+.legal-font {
+  font-family: "Times New Roman", Times, "Liberation Serif", Georgia, serif;
+}
+
+@media print {
+  @page {
+    size: letter portrait;
+    margin: 12mm 15mm 15mm 15mm;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  main {
+    display: block !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .preview-container {
+    background: #ffffff !important;
+    padding: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  .court-sheet {
+    box-shadow: none !important;
+    border: 1.5px solid #000000 !important;
+    margin: 0 auto 0 auto !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    min-height: 98vh !important;
+    page-break-after: always !important;
+    break-after: page !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  .court-sheet:last-child {
+    page-break-after: auto !important;
+    break-after: auto !important;
+  }
+}
